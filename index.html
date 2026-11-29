@@ -661,10 +661,6 @@ nav {
   margin-bottom: var(--sp-sm);
   display: flex; flex-direction: column; gap: var(--sp-sm);
 }
-.rsvp-guest-top {
-  display: flex; justify-content: space-between; align-items: center;
-  flex-wrap: wrap; gap: .75rem;
-}
 .rsvp-guest-name {
   font-family: var(--serif); font-size: clamp(1rem, 2.2vw, 1.2rem); font-weight: 200;
 }
@@ -680,12 +676,35 @@ nav {
 .rsvp-toggle-btn.selected-yes { background: var(--ink); color: var(--white); border-color: var(--ink); }
 .rsvp-toggle-btn.selected-no { background: var(--grey-muted); color: var(--white); border-color: var(--grey-muted); }
 
-.rsvp-guest-details {
-  display: none; flex-direction: column; gap: var(--sp-sm);
-  padding-top: var(--sp-sm); border-top: 1px solid var(--grey-line);
+.rsvp-event {
+  border-top: 1px solid var(--grey-line);
+  padding-top: var(--sp-sm);
+  display: flex; flex-direction: column; gap: var(--sp-xs);
 }
-.rsvp-guest-details.show { display: flex; }
-.rsvp-guest-details .frow { padding: .5rem 0; }
+.rsvp-event-row {
+  display: flex; justify-content: space-between; align-items: flex-start;
+  flex-wrap: wrap; gap: .75rem;
+}
+.rsvp-event-name {
+  font-size: clamp(.6rem, 1.4vw, .68rem); font-weight: 300;
+  letter-spacing: .22em; text-transform: uppercase;
+  line-height: 1.5; color: var(--ink);
+}
+.rsvp-event-name small {
+  display: block;
+  font-size: clamp(.55rem, 1.3vw, .62rem); font-weight: 200;
+  letter-spacing: .2em; color: var(--grey-muted);
+}
+.rsvp-event-info {
+  margin-top: .5rem;
+  font-size: clamp(.72rem, 1.5vw, .8rem);
+  font-weight: 200; line-height: 1.75; color: #484845;
+}
+.rsvp-event-details {
+  display: none; flex-direction: column; gap: var(--sp-xs);
+}
+.rsvp-event-details.show { display: flex; }
+.rsvp-event-details .frow { padding: .5rem 0; }
 
 .rsvp-status-msg {
   font-size: clamp(.65rem, 1.4vw, .72rem); color: var(--grey-muted);
@@ -2462,7 +2481,7 @@ document.querySelectorAll('.faq-item').forEach(item => {
       suggestionsBox.innerHTML = '';
       return;
     }
-    debounceTimer = setTimeout(function() { runSearch(q); }, 300);
+    debounceTimer = setTimeout(function() { runSearch(q); }, 150);
   });
 
   function runSearch(query) {
@@ -2491,133 +2510,159 @@ document.querySelectorAll('.faq-item').forEach(item => {
     }
   });
 
+  var WEDDING_EVENT = { title: 'Wedding', date: 'Saturday, March 6' };
+  var REHEARSAL_EVENT = {
+    title: 'Rehearsal Dinner',
+    date: 'Friday, March 5',
+    info: ["Vic & Anthony's Steakhouse", '1510 Texas Ave, Houston, TX 77002', '6:00 PM']
+  };
+
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text) n.textContent = text;
+    return n;
+  }
+
+  function makeTextField(labelText, placeholder) {
+    var row = el('div', 'frow');
+    row.appendChild(el('label', '', labelText));
+    var input = document.createElement('input');
+    input.type = 'text';
+    input.placeholder = placeholder;
+    row.appendChild(input);
+    return { row: row, input: input };
+  }
+
+  function makeSelectField(labelText, options) {
+    var row = el('div', 'frow');
+    row.appendChild(el('label', '', labelText));
+    var select = document.createElement('select');
+    var def = el('option', '', 'Please select');
+    def.value = '';
+    def.disabled = true; def.selected = true;
+    select.appendChild(def);
+    options.forEach(function(m) {
+      var o = el('option', '', m);
+      o.value = m;
+      select.appendChild(o);
+    });
+    row.appendChild(select);
+    return { row: row, input: select };
+  }
+
+  function buildEvent(cfg, fields) {
+    var wrap = el('div', 'rsvp-event');
+    var row = el('div', 'rsvp-event-row');
+
+    var left = el('div');
+    var nm = el('div', 'rsvp-event-name', cfg.title);
+    nm.appendChild(el('small', '', cfg.date));
+    left.appendChild(nm);
+    if (cfg.info) {
+      var info = el('div', 'rsvp-event-info');
+      cfg.info.forEach(function(line, i) {
+        if (i) info.appendChild(document.createElement('br'));
+        info.appendChild(document.createTextNode(line));
+      });
+      left.appendChild(info);
+    }
+    row.appendChild(left);
+
+    var group = el('div', 'rsvp-toggle-group');
+    var yesBtn = el('button', 'rsvp-toggle-btn', 'Attending');
+    yesBtn.type = 'button';
+    var noBtn = el('button', 'rsvp-toggle-btn', 'Not Attending');
+    noBtn.type = 'button';
+    group.appendChild(yesBtn);
+    group.appendChild(noBtn);
+    row.appendChild(group);
+    wrap.appendChild(row);
+
+    var details = el('div', 'rsvp-event-details');
+    fields.forEach(function(f) { details.appendChild(f.row); });
+    wrap.appendChild(details);
+
+    var state = { el: wrap, attending: null };
+    yesBtn.addEventListener('click', function() {
+      state.attending = 'Yes';
+      yesBtn.classList.add('selected-yes');
+      noBtn.classList.remove('selected-no');
+      details.classList.add('show');
+    });
+    noBtn.addEventListener('click', function() {
+      state.attending = 'No';
+      noBtn.classList.add('selected-no');
+      yesBtn.classList.remove('selected-yes');
+      details.classList.remove('show');
+    });
+    return state;
+  }
+
   function selectInvitation(invitation) {
     suggestionsBox.style.display = 'none';
     searchStage.style.display = 'none';
     partyStage.innerHTML = '';
 
-    var label = document.createElement('div');
-    label.className = 'rsvp-party-label';
-    label.textContent = 'Your Invitation';
-    partyStage.appendChild(label);
+    partyStage.appendChild(el('div', 'rsvp-party-label', 'Your Invitation'));
+    partyStage.appendChild(el('div', 'rsvp-party-name', invitation.invitationName));
 
-    var nameEl = document.createElement('div');
-    nameEl.className = 'rsvp-party-name';
-    nameEl.textContent = invitation.invitationName;
-    partyStage.appendChild(nameEl);
-
-    var guestStates = {};
+    var guestStates = [];
 
     invitation.guests.forEach(function(guestName) {
-      var block = document.createElement('div');
-      block.className = 'rsvp-guest-block';
+      var block = el('div', 'rsvp-guest-block');
+      block.appendChild(el('div', 'rsvp-guest-name', guestName));
 
-      var top = document.createElement('div');
-      top.className = 'rsvp-guest-top';
+      var g = { name: guestName, rehearsal: null, rehearsalDietary: null };
 
-      var nameDiv = document.createElement('div');
-      nameDiv.className = 'rsvp-guest-name';
-      nameDiv.textContent = guestName;
-      top.appendChild(nameDiv);
+      if (invitation.rehearsal) {
+        g.rehearsalDietary = makeTextField('Rehearsal Dinner Dietary Requirements', 'Any allergies or restrictions');
+        g.rehearsal = buildEvent(REHEARSAL_EVENT, [g.rehearsalDietary]);
+        block.appendChild(g.rehearsal.el);
+      }
 
-      var toggleGroup = document.createElement('div');
-      toggleGroup.className = 'rsvp-toggle-group';
-      var yesBtn = document.createElement('button');
-      yesBtn.type = 'button';
-      yesBtn.className = 'rsvp-toggle-btn';
-      yesBtn.textContent = 'Attending';
-      var noBtn = document.createElement('button');
-      noBtn.type = 'button';
-      noBtn.className = 'rsvp-toggle-btn';
-      noBtn.textContent = 'Not Attending';
-      toggleGroup.appendChild(yesBtn);
-      toggleGroup.appendChild(noBtn);
-      top.appendChild(toggleGroup);
-      block.appendChild(top);
+      g.meal = makeSelectField('Wedding Meal Selection', MEALS);
+      g.dietary = makeTextField('Wedding Dietary Requirements', 'Any allergies or restrictions');
+      g.wedding = buildEvent(WEDDING_EVENT, [g.meal, g.dietary]);
+      block.appendChild(g.wedding.el);
 
-      var details = document.createElement('div');
-      details.className = 'rsvp-guest-details';
-
-      var mealRow = document.createElement('div');
-      mealRow.className = 'frow';
-      var mealLabel = document.createElement('label');
-      mealLabel.textContent = 'Meal Selection';
-      var mealSelect = document.createElement('select');
-      var defOpt = document.createElement('option');
-      defOpt.textContent = 'Please select';
-      defOpt.disabled = true; defOpt.selected = true;
-      mealSelect.appendChild(defOpt);
-      MEALS.forEach(function(m) {
-        var o = document.createElement('option');
-        o.textContent = m;
-        mealSelect.appendChild(o);
-      });
-      mealRow.appendChild(mealLabel);
-      mealRow.appendChild(mealSelect);
-
-      var dietRow = document.createElement('div');
-      dietRow.className = 'frow';
-      var dietLabel = document.createElement('label');
-      dietLabel.textContent = 'Dietary Requirements';
-      var dietInput = document.createElement('input');
-      dietInput.type = 'text';
-      dietInput.placeholder = 'Any allergies or restrictions';
-      dietRow.appendChild(dietLabel);
-      dietRow.appendChild(dietInput);
-
-      details.appendChild(mealRow);
-      details.appendChild(dietRow);
-      block.appendChild(details);
-
-      guestStates[guestName] = {
-        attending: null, mealSelect: mealSelect, dietInput: dietInput,
-        details: details, yesBtn: yesBtn, noBtn: noBtn
-      };
-
-      yesBtn.addEventListener('click', function() {
-        guestStates[guestName].attending = 'Yes';
-        yesBtn.classList.add('selected-yes');
-        noBtn.classList.remove('selected-no');
-        details.classList.add('show');
-      });
-      noBtn.addEventListener('click', function() {
-        guestStates[guestName].attending = 'No';
-        noBtn.classList.add('selected-no');
-        yesBtn.classList.remove('selected-yes');
-        details.classList.remove('show');
-      });
-
+      guestStates.push(g);
       partyStage.appendChild(block);
     });
 
-    var statusMsg = document.createElement('div');
-    statusMsg.className = 'rsvp-status-msg';
+    var statusMsg = el('div', 'rsvp-status-msg');
     partyStage.appendChild(statusMsg);
 
     var submitBtn = document.createElement('button');
     submitBtn.type = 'button';
     submitBtn.className = 'btn-go';
-    submitBtn.innerHTML = '<span>Confirm RSVP</span><span class="arr" aria-hidden="true">→</span>';
+    submitBtn.innerHTML = '<span>Confirm RSVP</span><span class="arr" aria-hidden="true">\u2192</span>';
     submitBtn.addEventListener('click', function() {
       var responses = [];
       var missing = false;
-      Object.keys(guestStates).forEach(function(name) {
-        var g = guestStates[name];
-        if (!g.attending) { missing = true; return; }
+      guestStates.forEach(function(g) {
+        if (!g.wedding.attending || (g.rehearsal && !g.rehearsal.attending)) {
+          missing = true;
+          return;
+        }
+        var weddingYes = g.wedding.attending === 'Yes';
+        var rehearsalYes = g.rehearsal && g.rehearsal.attending === 'Yes';
         responses.push({
-          guestName: name,
-          attending: g.attending,
-          meal: g.attending === 'Yes' ? g.mealSelect.value : '',
-          dietary: g.attending === 'Yes' ? g.dietInput.value.trim() : ''
+          guestName: g.name,
+          attending: g.wedding.attending,
+          meal: weddingYes ? g.meal.input.value : '',
+          dietary: weddingYes ? g.dietary.input.value.trim() : '',
+          rehearsalAttending: g.rehearsal ? g.rehearsal.attending : '',
+          rehearsalDietary: rehearsalYes ? g.rehearsalDietary.input.value.trim() : ''
         });
       });
       if (missing) {
-        statusMsg.textContent = 'Please mark attendance for everyone on the invitation.';
+        statusMsg.textContent = 'Please mark attendance for every event listed, for everyone on the invitation.';
         statusMsg.classList.add('error');
         return;
       }
       statusMsg.classList.remove('error');
-      statusMsg.textContent = 'Submitting…';
+      statusMsg.textContent = 'Submitting\u2026';
       submitBtn.disabled = true;
 
       fetch(APPS_SCRIPT_URL, {
@@ -2631,7 +2676,7 @@ document.querySelectorAll('.faq-item').forEach(item => {
           gsap.from(confirmStage, { opacity: 0, y: 24, duration: 1.4, ease: 'expo.out' });
         })
         .catch(function() {
-          statusMsg.textContent = 'Something went wrong — please try again or contact Collin directly.';
+          statusMsg.textContent = 'Something went wrong \u2014 please try again or contact Collin directly.';
           statusMsg.classList.add('error');
           submitBtn.disabled = false;
         });
